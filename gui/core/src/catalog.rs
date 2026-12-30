@@ -150,9 +150,7 @@ impl Catalog {
         let mut commands = Vec::new();
         for (name, raw) in help.topics {
             let topic: Topic = serde_json::from_value(raw)?;
-            let wanted = |f: &&Flag| {
-                topic.options.iter().any(|o| *o == f.name) || SHARED.contains(&f.name.as_str())
-            };
+            let wanted = |f: &&Flag| topic.options.contains(&f.name) || SHARED.contains(&f.name.as_str());
             // `demo` rejects --cwd and `mcp` rejects the output flags, although
             // the help data lists them as shared.
             let allowed = |f: &&Flag| match name.as_str() {
@@ -178,12 +176,9 @@ impl Catalog {
 
     /// The argument list for the CLI. Never goes through a shell.
     pub fn args(&self, request: &Request) -> Result<Vec<String>> {
-        let command = self
-            .command(&request.command)
-            .with_context(|| format!("Unknown command {}", request.command))?;
+        let command = self.command(&request.command).with_context(|| format!("Unknown command {}", request.command))?;
         let used = |name: &str| {
-            request.switches.contains(name)
-                || request.values.get(name).is_some_and(|v| !v.trim().is_empty())
+            request.switches.contains(name) || request.values.get(name).is_some_and(|v| !v.trim().is_empty())
         };
         if ["auto", "native", "port"].iter().filter(|m| used(m)).count() > 1 {
             bail!("Pick only one of auto, native and port.");
@@ -202,8 +197,7 @@ impl Catalog {
             if command.flag(name).is_none_or(|f| f.value.is_none()) {
                 bail!("{} does not take --{name}.", command.name);
             }
-            let lines: Vec<&str> =
-                if name == "also" { value.lines().collect() } else { vec![value] };
+            let lines: Vec<&str> = if name == "also" { value.lines().collect() } else { vec![value] };
             for line in lines.into_iter().map(str::trim).filter(|l| !l.is_empty()) {
                 args.extend([format!("--{name}"), line.into()]);
             }

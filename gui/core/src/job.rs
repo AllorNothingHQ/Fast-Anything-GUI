@@ -31,14 +31,12 @@ pub fn cli_path() -> Option<PathBuf> {
     if let Some(path) = std::env::var_os("FAST_ANYTHING_CLI") {
         return Some(path.into());
     }
-    let starts = [
-        std::env::current_exe().ok(),
-        std::env::current_dir().ok(),
-        Some(PathBuf::from(env!("CARGO_MANIFEST_DIR"))),
-    ];
-    starts.into_iter().flatten().find_map(|start| {
-        start.ancestors().map(|dir| dir.join("dist/cli.js")).find(|cli| cli.is_file())
-    })
+    let starts =
+        [std::env::current_exe().ok(), std::env::current_dir().ok(), Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")))];
+    starts
+        .into_iter()
+        .flatten()
+        .find_map(|start| start.ancestors().map(|dir| dir.join("dist/cli.js")).find(|cli| cli.is_file()))
 }
 
 /// A panic in another thread must not hide the output collected so far.
@@ -69,8 +67,7 @@ impl std::fmt::Debug for Job {
 
 impl Job {
     pub fn cli(cli: &Path, args: &[String], cwd: Option<&Path>) -> Result<Self> {
-        let pty = native_pty_system()
-            .openpty(PtySize { rows: ROWS, cols: COLS, pixel_width: 0, pixel_height: 0 })?;
+        let pty = native_pty_system().openpty(PtySize { rows: ROWS, cols: COLS, pixel_width: 0, pixel_height: 0 })?;
         let mut command = CommandBuilder::new("node");
         command.arg(cli);
         command.args(args);
@@ -114,22 +111,14 @@ impl Job {
             let code = child.wait().map_or(1, |status| status.exit_code());
             // The terminal can deliver the last lines after the process ends.
             let ended = Instant::now();
-            while lock(&last_output).elapsed() < Duration::from_millis(300)
-                && ended.elapsed() < Duration::from_secs(3)
+            while lock(&last_output).elapsed() < Duration::from_millis(300) && ended.elapsed() < Duration::from_secs(3)
             {
                 std::thread::sleep(Duration::from_millis(50));
             }
             *lock(&done) = Some(code);
         });
 
-        Ok(Self {
-            screen,
-            input,
-            exit,
-            revision,
-            killer: Mutex::new(killer),
-            _master: Mutex::new(pty.master),
-        })
+        Ok(Self { screen, input, exit, revision, killer: Mutex::new(killer), _master: Mutex::new(pty.master) })
     }
 
     /// `None` while the command runs. 0 success, 1 error, 3 no verified change
@@ -229,10 +218,22 @@ fn row(screen: &vt100::Screen, r: u16) -> Line {
 /// The 256 terminal colors as red, green and blue.
 fn indexed(i: u8) -> (u8, u8, u8) {
     const BASE: [(u8, u8, u8); 16] = [
-        (0, 0, 0), (205, 49, 49), (13, 188, 121), (229, 229, 16),
-        (36, 114, 200), (188, 63, 188), (17, 168, 205), (229, 229, 229),
-        (102, 102, 102), (241, 76, 76), (35, 209, 139), (245, 245, 67),
-        (59, 142, 234), (214, 112, 214), (41, 184, 219), (255, 255, 255),
+        (0, 0, 0),
+        (205, 49, 49),
+        (13, 188, 121),
+        (229, 229, 16),
+        (36, 114, 200),
+        (188, 63, 188),
+        (17, 168, 205),
+        (229, 229, 229),
+        (102, 102, 102),
+        (241, 76, 76),
+        (35, 209, 139),
+        (245, 245, 67),
+        (59, 142, 234),
+        (214, 112, 214),
+        (41, 184, 219),
+        (255, 255, 255),
     ];
     match i {
         0..16 => BASE[usize::from(i)],

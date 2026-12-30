@@ -42,9 +42,33 @@ fn every_command_has_a_form() {
     let catalog = catalog();
     let names: Vec<_> = catalog.commands.iter().map(|c| c.name.as_str()).collect();
     for name in [
-        "inspect", "init", "scan", "context", "plan", "optimize", "go", "prepare", "verify",
-        "check", "size", "resources", "leaks", "service", "guard", "investigate", "pr", "studio",
-        "status", "history", "report", "diff", "apply", "undo", "doctor", "languages", "demo",
+        "inspect",
+        "init",
+        "scan",
+        "context",
+        "plan",
+        "optimize",
+        "go",
+        "prepare",
+        "verify",
+        "check",
+        "size",
+        "resources",
+        "leaks",
+        "service",
+        "guard",
+        "investigate",
+        "pr",
+        "studio",
+        "status",
+        "history",
+        "report",
+        "diff",
+        "apply",
+        "undo",
+        "doctor",
+        "languages",
+        "demo",
         "mcp",
     ] {
         assert!(names.contains(&name), "missing {name}");
@@ -61,10 +85,7 @@ fn builds_the_argument_list() {
     request.workload = r#"node "my bench.mjs" --n 3"#.into();
     assert_eq!(
         catalog.args(&request).expect("valid"),
-        [
-            "scan", "--focus", "src/a.ts::f", "--quick", "--cwd", "C:\\my app", "--", "node",
-            "my bench.mjs", "--n", "3"
-        ]
+        ["scan", "--focus", "src/a.ts::f", "--quick", "--cwd", "C:\\my app", "--", "node", "my bench.mjs", "--n", "3"]
     );
 }
 
@@ -83,10 +104,7 @@ fn follows_the_parser_rules() {
 
     let mut also = Request::new("go");
     also.set("also", "a.ts::x\nb.ts::y");
-    assert_eq!(
-        catalog.args(&also).expect("valid"),
-        ["go", "--also", "a.ts::x", "--also", "b.ts::y"]
-    );
+    assert_eq!(catalog.args(&also).expect("valid"), ["go", "--also", "a.ts::x", "--also", "b.ts::y"]);
 
     assert!(catalog.args(&Request::new("nope")).is_err());
 }

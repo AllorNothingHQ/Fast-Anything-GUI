@@ -67,8 +67,7 @@ async fn guard(
         return fail(StatusCode::FORBIDDEN, "Request from another site refused.").into_response();
     }
     let path = parts.uri.path();
-    let open = !path.starts_with("/api/")
-        || ["/api/state", "/api/setup", "/api/login"].contains(&path);
+    let open = !path.starts_with("/api/") || ["/api/state", "/api/setup", "/api/login"].contains(&path);
     let token = read_cookie(&parts.headers, COOKIE).unwrap_or_default();
     if !open && !app.auth.signed_in(token) {
         return fail(StatusCode::UNAUTHORIZED, "Sign in first.").into_response();
@@ -84,10 +83,7 @@ async fn guard(
     response
 }
 
-async fn state(
-    State(app): State<Shared>,
-    request: HttpRequest,
-) -> Json<Value> {
+async fn state(State(app): State<Shared>, request: HttpRequest) -> Json<Value> {
     app.auth.ensure_code();
     let token = read_cookie(request.headers(), COOKIE).unwrap_or_default();
     let signed_in = app.auth.signed_in(token);
@@ -109,12 +105,7 @@ struct Credentials {
     password: String,
 }
 
-fn answer_sign_in(
-    app: &App,
-    https: bool,
-    client: &str,
-    result: Result<String, Refused>,
-) -> Response {
+fn answer_sign_in(app: &App, https: bool, client: &str, result: Result<String, Refused>) -> Response {
     match result {
         Ok(token) => {
             println!("sign-in ok from {client}");
@@ -124,9 +115,7 @@ fn answer_sign_in(
         Err(refused) => {
             let (status, message) = match refused {
                 Refused::Wrong => (StatusCode::UNAUTHORIZED, "That is not correct.".into()),
-                Refused::TooMany => {
-                    (StatusCode::TOO_MANY_REQUESTS, "Too many tries. Wait 15 minutes.".into())
-                }
+                Refused::TooMany => (StatusCode::TOO_MANY_REQUESTS, "Too many tries. Wait 15 minutes.".into()),
                 Refused::Invalid(message) => (StatusCode::BAD_REQUEST, message),
             };
             println!("sign-in failed for {} from {client}: {message}", app.auth.username());
@@ -146,8 +135,7 @@ async fn sign_in(
     let client = app.proxies.client(&info);
     let https = app.proxies.is_https(&info);
     if setup && !client.local {
-        return fail(StatusCode::FORBIDDEN, "The first login works only from the local network.")
-            .into_response();
+        return fail(StatusCode::FORBIDDEN, "The first login works only from the local network.").into_response();
     }
     let Ok(bytes) = axum::body::to_bytes(body, 16 * 1024).await else {
         return bad("Request too large.").into_response();
@@ -214,10 +202,7 @@ fn prepare(app: &App, run: &Run) -> anyhow::Result<(Vec<String>, bool)> {
         return Ok((split_words(raw)?, true));
     }
     let args = app.catalog.args(&run.form)?;
-    let confirm = app
-        .catalog
-        .command(&run.form.command)
-        .is_some_and(|c| c.needs_confirmation());
+    let confirm = app.catalog.command(&run.form.command).is_some_and(|c| c.needs_confirmation());
     Ok((args, confirm))
 }
 
@@ -246,11 +231,7 @@ async fn run(State(app): State<Shared>, Json(mut run): Json<Run>) -> Answer {
     };
     let mut jobs = lock(&app.jobs);
     jobs.insert(id, Arc::new(job));
-    let finished: Vec<u64> = jobs
-        .iter()
-        .filter(|(_, j)| j.exit_code().is_some())
-        .map(|(id, _)| *id)
-        .collect();
+    let finished: Vec<u64> = jobs.iter().filter(|(_, j)| j.exit_code().is_some()).map(|(id, _)| *id).collect();
     for old in finished.iter().take(finished.len().saturating_sub(KEEP)) {
         jobs.remove(old);
     }
@@ -269,11 +250,7 @@ struct Seen {
     seen: u64,
 }
 
-async fn read_job(
-    State(app): State<Shared>,
-    UrlPath(id): UrlPath<u64>,
-    Query(query): Query<Seen>,
-) -> Answer {
+async fn read_job(State(app): State<Shared>, UrlPath(id): UrlPath<u64>, Query(query): Query<Seen>) -> Answer {
     let job = job(&app, id)?;
     let revision = job.revision();
     let exit = job.exit_code();
@@ -286,11 +263,7 @@ struct Keys {
     keys: String,
 }
 
-async fn keys(
-    State(app): State<Shared>,
-    UrlPath(id): UrlPath<u64>,
-    Json(body): Json<Keys>,
-) -> Answer {
+async fn keys(State(app): State<Shared>, UrlPath(id): UrlPath<u64>, Json(body): Json<Keys>) -> Answer {
     job(&app, id)?.send(&body.keys).map_err(bad)?;
     Ok(Json(json!({ "ok": true })))
 }
@@ -358,10 +331,7 @@ async fn report(Query(at): Query<At>) -> Response {
     match std::fs::read(path) {
         // The report may run its own scripts, but gets no access to this site.
         Ok(bytes) => (
-            [
-                (header::CONTENT_TYPE, *kind),
-                (header::CONTENT_SECURITY_POLICY, "sandbox allow-scripts"),
-            ],
+            [(header::CONTENT_TYPE, *kind), (header::CONTENT_SECURITY_POLICY, "sandbox allow-scripts")],
             Body::from(bytes),
         )
             .into_response(),
@@ -380,8 +350,7 @@ async fn asset(UrlPath(name): UrlPath<String>) -> Response {
 }
 
 async fn index() -> Response {
-    ([(header::CONTENT_TYPE, "text/html; charset=utf-8")], include_str!("../static/index.html"))
-        .into_response()
+    ([(header::CONTENT_TYPE, "text/html; charset=utf-8")], include_str!("../static/index.html")).into_response()
 }
 
 fn data_dir() -> PathBuf {
@@ -428,9 +397,8 @@ async fn main() -> anyhow::Result<()> {
         Some(other) => anyhow::bail!("Unknown argument {other}. Use health or reset-password."),
         None => {}
     }
-    let cli = cli_path().ok_or_else(|| {
-        anyhow::anyhow!("dist/cli.js not found. Run `npm run build` or set FAST_ANYTHING_CLI.")
-    })?;
+    let cli = cli_path()
+        .ok_or_else(|| anyhow::anyhow!("dist/cli.js not found. Run `npm run build` or set FAST_ANYTHING_CLI."))?;
     let (proxies, unread) = Proxies::parse(&setting("TRUSTED_PROXIES", ""));
     if !unread.is_empty() {
         println!("TRUSTED_PROXIES entries not read: {}", unread.join(", "));
@@ -448,9 +416,7 @@ async fn main() -> anyhow::Result<()> {
             .filter(|o| !o.is_empty())
             .map(String::from)
             .collect(),
-        root: std::env::var_os("FA_GUI_ROOT")
-            .map(PathBuf::from)
-            .map_or_else(std::env::current_dir, Ok)?,
+        root: std::env::var_os("FA_GUI_ROOT").map(PathBuf::from).map_or_else(std::env::current_dir, Ok)?,
     });
     let router = Router::new()
         .route("/", get(index))

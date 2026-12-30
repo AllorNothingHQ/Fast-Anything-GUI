@@ -2,8 +2,8 @@
 //! One account. Its hash lives in `user.json`; sessions live in memory.
 
 use aon_signin::{
-    Limiter, SESSION_MAX_AGE, SetupCode, check_policy, hash_password, hash_token, limit_key,
-    new_token, verify, verify_dummy,
+    Limiter, SESSION_MAX_AGE, SetupCode, check_policy, hash_password, hash_token, limit_key, new_token, verify,
+    verify_dummy,
 };
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -61,10 +61,7 @@ impl Auth {
 
     /// Read from storage each time, so `reset-password` in another process counts.
     fn user(&self) -> User {
-        std::fs::read(&self.file)
-            .ok()
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-            .unwrap_or_default()
+        std::fs::read(&self.file).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default()
     }
 
     pub fn claimed(&self) -> bool {
@@ -110,10 +107,7 @@ impl Auth {
             return Err(Refused::Invalid("A password is already set.".into()));
         }
         self.setup.ensure();
-        let attempt = self
-            .limiter
-            .attempt(&limit_key(client, "(setup)"))
-            .ok_or(Refused::TooMany)?;
+        let attempt = self.limiter.attempt(&limit_key(client, "(setup)")).ok_or(Refused::TooMany)?;
         let reserved = self.setup.reserve(code).map_err(|_| Refused::Wrong)?;
         if let Err(problem) = check_policy(password) {
             attempt.give_back();

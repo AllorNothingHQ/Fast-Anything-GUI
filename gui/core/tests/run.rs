@@ -26,11 +26,7 @@ fn shows_output_and_exit_code() {
 fn shows_progress_and_cancels() {
     let cli = cli_path().expect("built CLI");
     let job = Job::cli(&cli, &["demo".into(), "speed".into()], None).expect("start");
-    assert!(
-        wait(&job, 60, |j| j.text().contains("Ctrl+C Stop")),
-        "no live progress:\n{}",
-        job.text()
-    );
+    assert!(wait(&job, 60, |j| j.text().contains("Ctrl+C Stop")), "no live progress:\n{}", job.text());
     job.cancel();
     assert!(wait(&job, 60, |j| j.exit_code().is_some()), "still running:\n{}", job.text());
     assert_eq!(job.exit_code(), Some(130), "{}", job.text());

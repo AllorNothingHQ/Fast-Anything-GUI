@@ -1,0 +1,143 @@
+name: gui
+on:
+  push:
+    branches: [main]
+    tags: ["gui-v*"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  PYTHONUTF8: "1"
+jobs:
+  test:
+    # The sign-in module is private: a token is needed, which forks of this fork do not have.
+    if: github.repository == 'AllorNothingHQ/Fast-Anything-GUI'
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libwayland-dev libgtk-3-dev
+      - run: npm ci
+      - run: npm run build
+      - run: sh gui/fetch-signin.sh
+        shell: bash
+        env:
+          AON_SIGNIN_TOKEN: ${{ secrets.AON_SIGNIN_TOKEN }}
+      - run: cargo test --locked --manifest-path gui/Cargo.toml
+      - run: cargo test --locked --manifest-path gui/web/Cargo.toml
+      - run: cargo build --release --locked --manifest-path gui/Cargo.toml -p fast-anything-desktop
+      - run: cargo build --release --locked --manifest-path gui/web/Cargo.toml
+  image:
+    needs: test
+    if: github.repository == 'AllorNothingHQ/Fast-Anything-GUI'
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sh gui/fetch-signin.sh
+        env:
+          AON_SIGNIN_TOKEN: ${{ secrets.AON_SIGNIN_TOKEN }}
+      - run: docker build -f gui/Dockerfile -t fast-anything-gui:ci .
+      - name: Start it and wait until it is healthy
+        run: |
+          docker run -d --name smoke fast-anything-gui:ci
+          for i in $(seq 30); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' smoke)" = healthy ] && exit 0
+            sleep 3
+          done
+          docker logs smoke
+          exit 1
+  # A tag such as gui-v0.1.0 publishes the image and the Windows programs.
+  # Tags of the form v4.x are upstream's release tags: never use them here.
+  publish-image:
+    needs: image
+    if: startsWith(github.ref, 'refs/tags/gui-v')
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-latest, arch: amd64 }
+          - { os: ubuntu-24.04-arm, arch: arm64 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sh gui/fetch-signin.sh
+        env:
+          AON_SIGNIN_TOKEN: ${{ secrets.AON_SIGNIN_TOKEN }}
+      - run: echo "${{ secrets.DOCKERHUB_TOKEN }}" | docker login -u allornothing --password-stdin
+      - run: |
+          image=allornothing/fast-anything-gui:${GITHUB_REF_NAME#gui-v}-${{ matrix.arch }}
+          docker build -f gui/Dockerfile -t "$image" .
+          docker push "$image"
+  manifest:
+    needs: publish-image
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "${{ secrets.DOCKERHUB_TOKEN }}" | docker login -u allornothing --password-stdin
+      - run: |
+          name=allornothing/fast-anything-gui
+          version=${GITHUB_REF_NAME#gui-v}
+          docker buildx imagetools create -t $name:$version -t $name:latest \
+            $name:$version-amd64 $name:$version-arm64
+  windows-release:
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/gui-v')
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+      - run: npm ci
+      - run: npm run build
+      - run: sh gui/fetch-signin.sh
+        shell: bash
+        env:
+          AON_SIGNIN_TOKEN: ${{ secrets.AON_SIGNIN_TOKEN }}
+      - run: cargo build --release --locked --manifest-path gui/Cargo.toml -p fast-anything-desktop
+      - run: cargo build --release --locked --manifest-path gui/web/Cargo.toml
+      # The programs run the CLI in dist/, so they ship together with it.
+      - name: Pack
+        shell: pwsh
+        run: |
+          npm prune --omit=dev
+          New-Item -ItemType Directory out | Out-Null
+          Copy-Item -Recurse dist, bin, node_modules, examples, docs, skills, package.json, LICENSE-APACHE, LICENSE-MIT out
+          Copy-Item gui/README.md out/README.md
+          Copy-Item gui/target/release/fast-anything-desktop.exe, gui/web/target/release/fast-anything-web.exe out
+          Compress-Archive out/* fast-anything-gui-windows-x64.zip
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$env:GITHUB_REF_NAME" fast-anything-gui-windows-x64.zip --title "$env:GITHUB_REF_NAME" --generate-notes
+        shell: pwsh
