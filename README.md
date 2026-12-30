@@ -1,3 +1,6 @@
+> **This fork adds a graphical interface**, written in Rust: a web app and a desktop window that
+> run every Fast Anything command without a terminal. The engine is unchanged. See [gui/README.md](gui/README.md).
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/wordmark-gap-on-light.svg">

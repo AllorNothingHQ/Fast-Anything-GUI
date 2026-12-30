@@ -1,0 +1,5 @@
+[workspace]
+resolver = "3"
+members = ["core", "desktop"]
+# web has its own workspace: it needs the private sign-in module.
+exclude = ["web", "vendor"]

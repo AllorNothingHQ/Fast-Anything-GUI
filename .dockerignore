@@ -1,0 +1,9 @@
+.git
+node_modules
+target
+**/target
+dist
+bin
+specs
+PROJECT.md
+CLAUDE.md

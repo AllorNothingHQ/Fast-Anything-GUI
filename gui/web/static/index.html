@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fast Anything</title>
+  <link rel="icon" href="/assets/mark.svg">
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+  <form id="gate" class="card" hidden>
+    <img src="/assets/mark.svg" alt="" width="48" height="48">
+    <h1 id="gate-title">Sign in</h1>
+    <p id="gate-note" class="muted"></p>
+    <label id="code-row">Setup code from the server log
+      <input id="code" autocomplete="one-time-code" spellcheck="false">
+    </label>
+    <label id="name-row">Username <input id="username" autocomplete="username"></label>
+    <label>Password <input id="password" type="password" required></label>
+    <label id="repeat-row">Repeat password <input id="repeat" type="password" autocomplete="new-password"></label>
+    <p id="gate-error" class="error" role="alert"></p>
+    <button class="primary">Continue</button>
+  </form>
+
+  <div id="app" hidden>
+    <header>
+      <img src="/assets/mark.svg" alt="" width="28" height="28">
+      <strong>FAST <span class="coral">ANYTHING</span></strong>
+      <span id="version" class="muted"></span>
+      <label class="project">Project folder
+        <input id="cwd" spellcheck="false">
+      </label>
+      <button type="button" id="browse">Browse</button>
+      <button type="button" id="signout">Sign out</button>
+    </header>
+    <nav>
+      <input id="search" type="search" placeholder="Search commands and options" aria-label="Search">
+      <div id="commands"></div>
+    </nav>
+    <main>
+      <form id="form">
+        <h2 id="title"></h2>
+        <p id="about" class="muted"></p>
+        <code id="usage"></code>
+        <div id="fields"></div>
+        <details id="examples"><summary>Examples</summary><ul></ul></details>
+        <p class="preview"><code id="preview"></code></p>
+        <p id="form-error" class="error" role="alert"></p>
+        <button class="primary" id="go">Run</button>
+      </form>
+      <section id="output">
+        <div class="bar">
+          <span id="status" class="muted">No run yet</span>
+          <select id="jobs" aria-label="Runs" hidden></select>
+          <button type="button" id="cancel" disabled>Stop (Ctrl+C)</button>
+          <button type="button" id="kill" disabled>Force stop</button>
+        </div>
+        <div id="links"></div>
+        <pre id="screen" tabindex="0" aria-label="Command output. Keys typed here go to the command."></pre>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="confirm">
+    <h3>Run this command?</h3>
+    <p id="confirm-note"></p>
+    <code id="confirm-args"></code>
+    <pre id="confirm-diff" hidden></pre>
+    <form method="dialog">
+      <button value="no">Cancel</button>
+      <button value="yes" class="primary">Run</button>
+    </form>
+  </dialog>
+
+  <dialog id="picker">
+    <h3>Choose the project folder</h3>
+    <code id="picker-path"></code>
+    <ul id="picker-list"></ul>
+    <form method="dialog">
+      <button value="no">Cancel</button>
+      <button value="yes" class="primary">Use this folder</button>
+    </form>
+  </dialog>
+
+  <script src="/assets/app.js"></script>
+</body>
+</html>
