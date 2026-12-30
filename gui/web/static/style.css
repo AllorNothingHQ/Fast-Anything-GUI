@@ -1,0 +1,62 @@
+:root {
+  --bg: #0e1012;
+  --panel: #16191c;
+  --line: #2a2f34;
+  --ivory: #f3f0e7;
+  --muted: #a1a5a9;
+  --coral: #ff6a2b;
+  --mint: #53d9ae;
+  --amber: #ffc465;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ivory); font: 14px/1.45 system-ui, sans-serif; }
+input, button, select, textarea { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; }
+input:not([type=checkbox]), textarea { width: 100%; }
+button { cursor: pointer; }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--coral); border-color: var(--coral); color: #111; font-weight: 600; }
+:focus-visible { outline: 2px solid var(--coral); outline-offset: 1px; }
+code, pre { font-family: "Cascadia Mono", Consolas, ui-monospace, monospace; }
+.muted { color: var(--muted); }
+.coral { color: var(--coral); }
+.error { color: var(--amber); }
+.card { max-width: 360px; margin: 12vh auto; padding: 28px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; display: grid; gap: 12px; }
+
+#app { display: grid; grid-template: "head head" auto "nav main" 1fr / 230px 1fr; height: 100vh; }
+header { grid-area: head; display: flex; gap: 12px; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+.project { display: flex; gap: 8px; align-items: center; flex: 1; white-space: nowrap; color: var(--muted); }
+nav { grid-area: nav; border-right: 1px solid var(--line); overflow: auto; padding: 10px; }
+nav h4 { margin: 14px 4px 4px; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
+nav button { display: block; width: 100%; text-align: left; background: none; border-color: transparent; padding: 4px 8px; }
+nav button[aria-current] { background: var(--panel); border-color: var(--line); color: var(--coral); }
+main { grid-area: main; display: grid; grid-template-columns: minmax(320px, 2fr) 3fr; min-height: 0; }
+#form { overflow: auto; padding: 16px; border-right: 1px solid var(--line); }
+#form h2 { margin: 0; }
+#fields { display: grid; gap: 10px; margin: 16px 0; }
+.field small { display: block; color: var(--muted); }
+.field.check { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; }
+.field.check small { grid-column: 2; }
+.preview code { color: var(--mint); overflow-wrap: anywhere; }
+#output { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 10px; gap: 8px; }
+.bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+#status { margin-right: auto; }
+#links a { color: var(--mint); margin-right: 14px; }
+pre#screen, pre#confirm-diff { flex: 1; margin: 0; overflow: auto; background: #090a0b; border: 1px solid var(--line); border-radius: 8px; padding: 10px; font-size: 12.5px; line-height: 1.35; }
+dialog { background: var(--panel); color: var(--ivory); border: 1px solid var(--line); border-radius: 10px; width: min(760px, 94vw); }
+dialog::backdrop { background: rgb(0 0 0 / .6); }
+dialog form { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+#confirm-diff { max-height: 45vh; margin-top: 10px; }
+#picker-list { max-height: 45vh; overflow: auto; list-style: none; padding: 0; }
+#picker-list button { width: 100%; text-align: left; background: none; border-color: transparent; }
+
+@media (max-width: 900px) {
+  #app { display: block; height: auto; }
+  header { flex-wrap: wrap; }
+  .project { flex-basis: 100%; }
+  nav { border-right: 0; max-height: 35vh; }
+  main { display: block; }
+  #form { border-right: 0; }
+  #output { height: 75vh; }
+}

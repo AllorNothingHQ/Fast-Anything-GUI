@@ -14,5 +14,5 @@ __pycache__/
 /launcher/target/
 
 # GUI
-gui/target/
+gui/**/target/
 gui/vendor/

@@ -7,6 +7,7 @@ use serde::Serialize;
 use std::io::{Read, Write};
 use std::num::NonZeroU16;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
@@ -55,6 +56,7 @@ pub struct Job {
     screen: Shared<vt100::Parser>,
     input: Shared<Box<dyn Write + Send>>,
     exit: Shared<Option<u32>>,
+    revision: Arc<AtomicU64>,
     killer: Mutex<Box<dyn ChildKiller + Send + Sync>>,
     _master: Mutex<Box<dyn MasterPty + Send>>,
 }
@@ -88,6 +90,8 @@ impl Job {
         let killer = child.clone_killer();
         let last_output = Arc::new(Mutex::new(Instant::now()));
 
+        let revision = Arc::new(AtomicU64::new(0));
+        let changes = revision.clone();
         let mut reader = pty.master.try_clone_reader()?;
         let (to_screen, reply, seen) = (screen.clone(), input.clone(), last_output.clone());
         std::thread::spawn(move || {
@@ -95,6 +99,7 @@ impl Job {
             while let Ok(read @ 1..) = reader.read(&mut buffer) {
                 let bytes = &buffer[..read];
                 lock(&to_screen).process(bytes);
+                changes.fetch_add(1, Ordering::Release);
                 *lock(&seen) = Instant::now();
                 // Windows asks where the cursor is and waits for the answer.
                 if bytes.windows(4).any(|w| w == b"\x1b[6n") {
@@ -121,6 +126,7 @@ impl Job {
             screen,
             input,
             exit,
+            revision,
             killer: Mutex::new(killer),
             _master: Mutex::new(pty.master),
         })
@@ -130,6 +136,11 @@ impl Job {
     /// or a limit not met, 130 cancelled.
     pub fn exit_code(&self) -> Option<u32> {
         *lock(&self.exit)
+    }
+
+    /// Grows with each piece of output, so a viewer can skip unchanged screens.
+    pub fn revision(&self) -> u64 {
+        self.revision.load(Ordering::Acquire)
     }
 
     /// Keys typed by the user, for the interactive menu and prompts.
