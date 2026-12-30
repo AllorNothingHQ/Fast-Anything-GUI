@@ -15,7 +15,7 @@ RUN cargo build --release --locked --manifest-path gui/web/Cargo.toml
 # The runtime keeps a Rust toolchain: Fast Anything compiles ports and drivers.
 FROM rust:1.101.0-slim-bookworm
 RUN apt-get update \
- && apt-get install -y --no-install-recommends git python3 python-is-python3 ca-certificates \
+ && apt-get install -y --no-install-recommends git python3 python-is-python3 ca-certificates tini \
  && rm -rf /var/lib/apt/lists/* \
  && git config --system --add safe.directory '*'
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
@@ -42,5 +42,5 @@ ENV FAST_ANYTHING_CLI=/app/dist/cli.js \
 VOLUME ["/data", "/projects"]
 EXPOSE 8177
 HEALTHCHECK --interval=30s --timeout=10s --start-period=20s CMD ["fast-anything-web", "health"]
-ENTRYPOINT ["entrypoint.sh"]
+ENTRYPOINT ["tini", "--", "entrypoint.sh"]
 CMD ["fast-anything-web"]

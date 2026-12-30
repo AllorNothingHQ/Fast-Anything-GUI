@@ -174,7 +174,15 @@ impl Gui {
         Ok(path)
     }
 
+    fn busy(&self) -> bool {
+        self.running.as_ref().is_some_and(|r| r.job.exit_code().is_none())
+    }
+
     fn start(&mut self, args: &[String], cwd: &std::path::Path, label: String) {
+        if self.busy() {
+            self.error = "A command is running. Stop it first.".into();
+            return;
+        }
         match Job::cli(&self.cli, args, Some(cwd)) {
             Ok(job) => {
                 self.running = Some(Running { job, label, lines: Vec::new(), seen: 0, done: false });
@@ -271,7 +279,7 @@ impl Gui {
             if ui.selectable_label(self.current == RAW, RAW).clicked() {
                 pick = Some(RAW.to_string());
             }
-            if ui.button("Keyboard menu").clicked() {
+            if ui.add_enabled(!self.busy(), egui::Button::new("Keyboard menu")).clicked() {
                 self.menu();
             }
             if let Some(name) = pick {
@@ -459,6 +467,18 @@ impl Gui {
 }
 
 impl eframe::App for Gui {
+    /// Closing the window stops a running command the clean way.
+    fn on_exit(&mut self) {
+        let Some(running) = &self.running else { return };
+        running.job.cancel();
+        for _ in 0..80 {
+            if running.job.exit_code().is_some() {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         egui::Panel::top("head").show(ui, |ui| {
             ui.horizontal(|ui| {
@@ -486,7 +506,7 @@ impl eframe::App for Gui {
                     ui.label(RichText::new(&self.error).color(AMBER));
                 }
                 let run = egui::Button::new(RichText::new("Run").color(Color32::BLACK)).fill(CORAL);
-                if ui.add(run).clicked() {
+                if ui.add_enabled(!self.busy(), run).clicked() {
                     self.submit();
                 }
                 ui.add_space(4.0);
@@ -498,7 +518,19 @@ impl eframe::App for Gui {
     }
 }
 
-fn main() -> anyhow::Result<()> {
+/// The window build has no console, so a startup problem needs its own box.
+fn main() {
+    if let Err(error) = window() {
+        rfd::MessageDialog::new()
+            .set_title("Fast Anything")
+            .set_description(format!("{error:#}"))
+            .set_level(rfd::MessageLevel::Error)
+            .show();
+        std::process::exit(1);
+    }
+}
+
+fn window() -> anyhow::Result<()> {
     let cli = cli_path()
         .ok_or_else(|| anyhow::anyhow!("dist/cli.js not found. Run `npm run build` or set FAST_ANYTHING_CLI."))?;
     let gui = Gui {

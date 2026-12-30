@@ -41,7 +41,9 @@ main { grid-area: main; display: grid; grid-template-columns: minmax(320px, 2fr)
 .preview code { color: var(--mint); overflow-wrap: anywhere; }
 #output { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 10px; gap: 8px; }
 .bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-#status { margin-right: auto; }
+#status { margin-right: auto; overflow-wrap: anywhere; }
+#jobs { max-width: 16em; }
+pre#screen { white-space: pre-wrap; overflow-wrap: anywhere; }
 #links a { color: var(--mint); margin-right: 14px; }
 pre#screen, pre#confirm-diff { flex: 1; margin: 0; overflow: auto; background: #090a0b; border: 1px solid var(--line); border-radius: 8px; padding: 10px; font-size: 12.5px; line-height: 1.35; }
 dialog { background: var(--panel); color: var(--ivory); border: 1px solid var(--line); border-radius: 10px; width: min(760px, 94vw); }

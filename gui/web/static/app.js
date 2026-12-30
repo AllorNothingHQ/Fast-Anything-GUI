@@ -42,6 +42,25 @@ async function start() {
   $('cwd').value = localStorage.getItem('cwd') || state.root;
   nav();
   show(current);
+  const running = (await listJobs()).filter((j) => j.exit === null).pop();
+  if (running) follow(running.id, running.label);
+}
+
+/** Fill the list of runs, so an earlier one can be watched again. */
+async function listJobs() {
+  const { jobs } = await api('/api/jobs');
+  const select = $('jobs');
+  select.replaceChildren(...jobs.slice().reverse().map((j) => el('option', {
+    value: j.id,
+    textContent: `${j.exit === null ? 'Running' : EXITS[j.exit] ?? 'Exit ' + j.exit} · ${j.label}`,
+  })));
+  select.hidden = jobs.length < 2;
+  if (job !== null) select.value = String(job);
+  select.onchange = () => {
+    const picked = jobs.find((j) => j.id === Number(select.value));
+    follow(picked.id, picked.label);
+  };
+  return jobs;
 }
 
 function gate(state) {
@@ -53,7 +72,7 @@ function gate(state) {
   $('code-row').hidden = !claim;
   $('repeat-row').hidden = !claim;
   $('name-row').hidden = claim;
-  $('username').value = state.username;
+  $('username').value = state.username || '';
   $('password').autocomplete = claim ? 'new-password' : 'current-password';
   $('gate').onsubmit = async (event) => {
     event.preventDefault();
@@ -266,6 +285,7 @@ async function follow(id, label) {
   $('links').replaceChildren();
   $('screen').textContent = '';
   $('screen').focus();
+  listJobs().catch(() => {});
   while (job === id) {
     const state = await api(`/api/job/${id}?seen=${seen}`).catch((e) => ({ error: e.message }));
     if (job !== id) return;
@@ -275,6 +295,7 @@ async function follow(id, label) {
     if (state.exit !== null) {
       $('status').textContent = `${EXITS[state.exit] ?? 'Exit ' + state.exit} · ${label}`;
       links(plain(state.lines));
+      listJobs().catch(() => {});
       break;
     }
     $('status').textContent = 'Running · ' + label;

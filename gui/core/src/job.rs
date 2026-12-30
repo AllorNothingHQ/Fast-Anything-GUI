@@ -25,14 +25,30 @@ pub struct Span {
 
 pub type Line = Vec<Span>;
 
+/// A parent can start this program with Ctrl+C switched off, and children
+/// inherit that. `cancel` would then do nothing, so switch it on again.
+#[cfg(windows)]
+#[allow(unsafe_code)]
+fn allow_ctrl_c() {
+    // SAFETY: a null handler with `FALSE` only clears the process's "ignore
+    // Ctrl+C" flag.
+    unsafe { windows_sys::Win32::System::Console::SetConsoleCtrlHandler(None, 0) };
+}
+
+#[cfg(not(windows))]
+fn allow_ctrl_c() {}
+
 /// The built `dist/cli.js`: `FAST_ANYTHING_CLI`, or found above the program or
 /// the current folder.
 pub fn cli_path() -> Option<PathBuf> {
     if let Some(path) = std::env::var_os("FAST_ANYTHING_CLI") {
         return Some(path.into());
     }
-    let starts =
-        [std::env::current_exe().ok(), std::env::current_dir().ok(), Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")))];
+    let starts = [
+        std::env::current_exe().ok(),
+        std::env::current_dir().ok(),
+        cfg!(debug_assertions).then(|| PathBuf::from(env!("CARGO_MANIFEST_DIR"))),
+    ];
     starts
         .into_iter()
         .flatten()
@@ -78,6 +94,7 @@ impl Job {
         if let Some(dir) = cwd.map(Path::to_path_buf).or_else(|| std::env::current_dir().ok()) {
             command.cwd(dir);
         }
+        allow_ctrl_c();
         let mut child = pty.slave.spawn_command(command).context("Start node")?;
         drop(pty.slave);
 
@@ -156,12 +173,23 @@ impl Job {
         screen.set_scrollback(usize::MAX);
         let history = screen.scrollback();
         let mut lines: Vec<Line> = Vec::with_capacity(history + usize::from(ROWS));
+        // A row that the terminal wrapped continues the line above it, so long
+        // lines such as JSON and suggested commands stay whole when copied.
+        let mut joined = false;
+        let mut push = |screen: &vt100::Screen, r: u16| {
+            let cells = row(screen, r, screen.row_wrapped(r));
+            match lines.last_mut() {
+                Some(line) if joined => line.extend(cells),
+                _ => lines.push(cells),
+            }
+            joined = screen.row_wrapped(r);
+        };
         for offset in (1..=history).rev() {
             screen.set_scrollback(offset);
-            lines.push(row(screen, 0));
+            push(screen, 0);
         }
         screen.set_scrollback(0);
-        lines.extend((0..ROWS).map(|r| row(screen, r)));
+        (0..ROWS).for_each(|r| push(screen, r));
         while lines.last().is_some_and(Vec::is_empty) {
             lines.pop();
         }
@@ -185,7 +213,8 @@ impl Drop for Job {
     }
 }
 
-fn row(screen: &vt100::Screen, r: u16) -> Line {
+/// `whole` keeps trailing spaces: in a wrapped row they are part of the text.
+fn row(screen: &vt100::Screen, r: u16, whole: bool) -> Line {
     let mut line: Line = Vec::new();
     for c in 0..COLS {
         let Some(cell) = screen.cell(r, c) else { break };
@@ -205,7 +234,7 @@ fn row(screen: &vt100::Screen, r: u16) -> Line {
             _ => line.push(Span { text: text.into(), color, bold: cell.bold() }),
         }
     }
-    while let Some(last) = line.last_mut() {
+    while let Some(last) = line.last_mut().filter(|_| !whole) {
         last.text.truncate(last.text.trim_end().len());
         if !last.text.is_empty() {
             break;

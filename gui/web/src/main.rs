@@ -27,11 +27,17 @@ use std::time::Duration;
 /// Finished jobs kept for viewing.
 const KEEP: usize = 20;
 
+/// A started command and the words it was started with.
+struct Entry {
+    job: Arc<Job>,
+    label: String,
+}
+
 struct App {
     auth: Auth,
     catalog: Catalog,
     cli: PathBuf,
-    jobs: Mutex<BTreeMap<u64, Arc<Job>>>,
+    jobs: Mutex<BTreeMap<u64, Entry>>,
     next: Mutex<u64>,
     proxies: Proxies,
     origins: Vec<String>,
@@ -90,7 +96,7 @@ async fn state(State(app): State<Shared>, request: HttpRequest) -> Json<Value> {
     Json(json!({
         "claimed": app.auth.claimed(),
         "signedIn": signed_in,
-        "username": app.auth.username(),
+        "username": if signed_in || !app.auth.claimed() { app.auth.username() } else { String::new() },
         "version": app.catalog.version,
         "root": if signed_in { app.root.display().to_string() } else { String::new() },
     }))
@@ -230,8 +236,9 @@ async fn run(State(app): State<Shared>, Json(mut run): Json<Run>) -> Answer {
         *next
     };
     let mut jobs = lock(&app.jobs);
-    jobs.insert(id, Arc::new(job));
-    let finished: Vec<u64> = jobs.iter().filter(|(_, j)| j.exit_code().is_some()).map(|(id, _)| *id).collect();
+    let label = if run.menu { "keyboard menu".to_string() } else { format!("fast-anything {}", args.join(" ")) };
+    jobs.insert(id, Entry { job: Arc::new(job), label });
+    let finished: Vec<u64> = jobs.iter().filter(|(_, e)| e.job.exit_code().is_some()).map(|(id, _)| *id).collect();
     for old in finished.iter().take(finished.len().saturating_sub(KEEP)) {
         jobs.remove(old);
     }
@@ -240,7 +247,45 @@ async fn run(State(app): State<Shared>, Json(mut run): Json<Run>) -> Answer {
 }
 
 fn job(app: &App, id: u64) -> Result<Arc<Job>, (StatusCode, Json<Value>)> {
-    lock(&app.jobs).get(&id).cloned().ok_or_else(|| fail(StatusCode::NOT_FOUND, "No such job."))
+    lock(&app.jobs).get(&id).map(|e| e.job.clone()).ok_or_else(|| fail(StatusCode::NOT_FOUND, "No such job."))
+}
+
+/// Every job the server holds, so a reloaded page can find it again.
+async fn list_jobs(State(app): State<Shared>) -> Json<Value> {
+    let jobs: Vec<Value> = lock(&app.jobs)
+        .iter()
+        .map(|(id, e)| json!({ "id": id, "label": e.label, "exit": e.job.exit_code() }))
+        .collect();
+    Json(json!({ "jobs": jobs }))
+}
+
+/// Ctrl+C to every running job, then wait, so no private copy stays behind.
+async fn stop_jobs(app: &App) {
+    let running: Vec<Arc<Job>> =
+        lock(&app.jobs).values().map(|e| e.job.clone()).filter(|j| j.exit_code().is_none()).collect();
+    running.iter().for_each(|j| j.cancel());
+    for _ in 0..80 {
+        if running.iter().all(|j| j.exit_code().is_some()) {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+}
+
+/// Ctrl+C, or the `docker stop` signal.
+async fn stopped() {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{SignalKind, signal};
+        if let Ok(mut term) = signal(SignalKind::terminate()) {
+            tokio::select! {
+                _ = term.recv() => {}
+                _ = tokio::signal::ctrl_c() => {}
+            }
+            return;
+        }
+    }
+    let _ = tokio::signal::ctrl_c().await;
 }
 
 #[derive(Deserialize)]
@@ -428,6 +473,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/catalog", get(catalog))
         .route("/api/preview", post(preview))
         .route("/api/run", post(run))
+        .route("/api/jobs", get(list_jobs))
         .route("/api/job/{id}", get(read_job))
         .route("/api/job/{id}/keys", post(keys))
         .route("/api/job/{id}/cancel", post(cancel))
@@ -435,12 +481,13 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/folders", get(folders))
         .route("/api/report", get(report))
         .layer(from_fn_with_state(app.clone(), guard))
-        .with_state(app);
+        .with_state(app.clone());
     let listener = tokio::net::TcpListener::bind(&bind).await?;
     println!("Fast Anything GUI on http://{bind}");
     axum::serve(listener, router.into_make_service_with_connect_info::<SocketAddr>())
-        .with_graceful_shutdown(async {
-            let _ = tokio::signal::ctrl_c().await;
+        .with_graceful_shutdown(async move {
+            stopped().await;
+            stop_jobs(&app).await;
         })
         .await?;
     Ok(())
