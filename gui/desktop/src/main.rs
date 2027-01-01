@@ -205,22 +205,15 @@ impl Gui {
             let label = quoted(&args);
             return self.start(&args, &cwd, label);
         }
-        let name = args.first().cloned().unwrap_or_default();
-        let note = match name.as_str() {
+        let (name, patch) = self.catalog.typed(&args);
+        let note = match name.unwrap_or_default() {
             "apply" => "This changes files in your project. Review the diff below.",
             "undo" => "This restores files changed by an earlier apply.",
             _ => "Project code runs with your permissions. Use trusted projects.",
         };
-        let diff = (name == "apply").then(|| {
-            let mut request = Request::new("diff");
-            request.cwd.clone_from(&self.cwd);
-            let form = self.form();
-            for key in ["session", "attempt"] {
-                if let Some(value) = form.values.get(key) {
-                    request.set(key, value);
-                }
-            }
-            self.catalog.args(&request).and_then(|a| Job::cli(&self.cli, &a, Some(&cwd)))
+        let diff = (name == Some("apply")).then(|| {
+            let words: Vec<String> = std::iter::once("diff".into()).chain(patch).collect();
+            Job::cli(&self.cli, &words, Some(&cwd))
         });
         let diff = match diff.transpose() {
             Ok(diff) => diff,

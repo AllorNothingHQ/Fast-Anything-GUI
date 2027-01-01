@@ -174,6 +174,27 @@ impl Catalog {
         self.commands.iter().find(|c| c.name == name)
     }
 
+    /// The command in a typed argument list, and the options that pick its project and patch.
+    /// Options may come first.
+    pub fn typed<'a>(&self, args: &'a [String]) -> (Option<&'a str>, Vec<String>) {
+        let takes_value = |word: &str| {
+            let flag = word.strip_prefix("--");
+            flag.is_some_and(|n| self.commands.iter().filter_map(|c| c.flag(n)).any(|f| f.value.is_some()))
+        };
+        let (mut name, mut patch) = (None, Vec::new());
+        let mut words = args.iter().take_while(|a| *a != "--");
+        while let Some(word) = words.next() {
+            let value = if takes_value(word) { words.next() } else { None };
+            if !word.starts_with('-') {
+                name = name.or(Some(word.as_str()));
+            } else if ["--cwd", "--session", "--attempt"].contains(&word.split('=').next().unwrap_or_default()) {
+                patch.push(word.clone());
+                patch.extend(value.cloned());
+            }
+        }
+        (name, patch)
+    }
+
     /// The argument list for the CLI. Never goes through a shell.
     pub fn args(&self, request: &Request) -> Result<Vec<String>> {
         let command = self.command(&request.command).with_context(|| format!("Unknown command {}", request.command))?;
