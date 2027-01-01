@@ -224,7 +224,7 @@ async function quietly(form) {
   const { id } = await api('/api/run', { form, confirmed: true });
   for (;;) {
     const state = await api(`/api/job/${id}?seen=0`);
-    if (state.exit !== null) return state.lines;
+    if (state.exit !== null) return state;
     await sleep(300);
   }
 }
@@ -240,12 +240,18 @@ async function confirmRun(body, args) {
       ? 'Project code runs with the permissions of this server. Use trusted projects.' : '';
   const diff = $('confirm-diff');
   diff.hidden = true;
+  $('confirm-yes').disabled = false;
   if (name === 'apply' && body.raw === undefined) {
     const { values } = body.form;
     const picked = Object.fromEntries(Object.entries(values)
       .filter(([k]) => k === 'session' || k === 'attempt'));
-    paint(diff, await quietly({ command: 'diff', cwd: body.form.cwd, values: picked }));
+    const { lines, exit } = await quietly({ command: 'diff', cwd: body.form.cwd, values: picked });
+    paint(diff, lines);
     diff.hidden = false;
+    if (exit !== 0) {
+      $('confirm-yes').disabled = true;
+      $('confirm-note').textContent = 'The diff failed, so this command cannot run. The message is below.';
+    }
   }
   const dialog = $('confirm');
   dialog.returnValue = 'no';
