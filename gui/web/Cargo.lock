@@ -275,7 +275,7 @@ dependencies = [
 
 [[package]]
 name = "fa-gui-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "portable-pty",
@@ -287,7 +287,7 @@ dependencies = [
 
 [[package]]
 name = "fast-anything-web"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "aon-signin",

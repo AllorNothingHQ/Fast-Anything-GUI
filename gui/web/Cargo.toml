@@ -1,13 +1,13 @@
 [package]
 name = "fast-anything-web"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 
 [dependencies]
 anyhow = "1.0.105"
 aon-signin = { version = "2.2.0", path = "../vendor/aon-signin" }
 axum = "0.8.9"
-fa-gui-core = { version = "0.1.0", path = "../core" }
+fa-gui-core = { version = "0.1.1", path = "../core" }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 tokio = { version = "1.55.1", features = ["rt-multi-thread", "macros", "net", "signal"] }
