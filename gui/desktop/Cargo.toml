@@ -1,12 +1,12 @@
 [package]
 name = "fast-anything-desktop"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 
 [dependencies]
 anyhow = "1.0.105"
 eframe = "0.38.1"
 egui = "0.38.1"
-fa-gui-core = { version = "0.1.0", path = "../core" }
+fa-gui-core = { version = "0.1.1", path = "../core" }
 open = "5.4.5"
 rfd = "0.18.0"

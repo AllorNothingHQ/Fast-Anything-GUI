@@ -119,3 +119,28 @@ fn asks_before_running_or_changing_code() {
         assert!(!catalog.command(name).expect(name).needs_confirmation(), "{name}");
     }
 }
+
+/// The web page sends the diff before a typed `apply` with each word quoted this way.
+#[test]
+fn splits_words_the_page_quoted() {
+    let words = fa_gui_core::split_words(r#"diff "--cwd" "C:\my app" "a"'"'"b'c" """#).expect("split");
+    assert_eq!(words, ["diff", "--cwd", r"C:\my app", "a\"b'c", ""]);
+}
+
+/// The diff before a typed `apply` must be of the patch that gets applied.
+#[test]
+fn finds_the_typed_command_and_its_patch() {
+    let catalog = catalog();
+    for (line, name, patch) in [
+        ("apply", "apply", ""),
+        ("apply --attempt a1 --json --session s1", "apply", "--attempt a1 --session s1"),
+        ("--cwd ../other apply --session=s1", "apply", "--cwd ../other --session=s1"),
+        ("--session apply undo", "undo", "--session apply"),
+        ("scan --quick -- apply --attempt a1", "scan", ""),
+    ] {
+        let args = fa_gui_core::split_words(line).expect("split");
+        let (found, options) = catalog.typed(&args);
+        assert_eq!((found, options.join(" ").as_str()), (Some(name), patch), "{line}");
+    }
+    assert_eq!(catalog.typed(&[]), (None, Vec::new()));
+}

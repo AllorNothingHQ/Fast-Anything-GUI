@@ -220,17 +220,37 @@ const plain = (lines) => lines.map((l) => l.map((s) => s.text).join('')).join('\
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
 /** Run a command to the end without showing it, for the diff before apply. */
-async function quietly(form) {
-  const { id } = await api('/api/run', { form, confirmed: true });
+async function quietly(form, raw) {
+  const { id } = await api('/api/run', { form, raw, confirmed: true });
   for (;;) {
     const state = await api(`/api/job/${id}?seen=0`);
-    if (state.exit !== null) return state.lines;
+    if (state.exit !== null) return state;
     await sleep(300);
   }
 }
 
+/** The command in an argument list, and the options that pick its patch. Options may come first. */
+function typed(args) {
+  const takesValue = new Set([...commands.values()].flatMap((c) => c.flags)
+    .filter((f) => f.value).map((f) => '--' + f.name));
+  const end = args.indexOf('--');
+  const own = end < 0 ? args : args.slice(0, end);
+  let name;
+  const patch = [];
+  for (let i = 0; i < own.length; i++) {
+    const words = takesValue.has(own[i]) ? own.slice(i, i + 2) : [own[i]];
+    if (!own[i].startsWith('-')) name ??= own[i];
+    else if (/^--(cwd|session|attempt)(=|$)/.test(own[i])) patch.push(...words);
+    i += words.length - 1;
+  }
+  return { name, patch };
+}
+
+/** Quote a word so that the server splits it back into the same word. */
+const word = (text) => `"${text.replaceAll('"', `"'"'"`)}"`;
+
 async function confirmRun(body, args) {
-  const name = body.raw === undefined ? body.form.command : args[0];
+  const { name, patch } = typed(args);
   const c = commands.get(name);
   $('confirm-args').textContent = quoted(args);
   $('confirm-note').textContent = name === 'apply'
@@ -240,12 +260,15 @@ async function confirmRun(body, args) {
       ? 'Project code runs with the permissions of this server. Use trusted projects.' : '';
   const diff = $('confirm-diff');
   diff.hidden = true;
-  if (name === 'apply' && body.raw === undefined) {
-    const { values } = body.form;
-    const picked = Object.fromEntries(Object.entries(values)
-      .filter(([k]) => k === 'session' || k === 'attempt'));
-    paint(diff, await quietly({ command: 'diff', cwd: body.form.cwd, values: picked }));
+  $('confirm-yes').disabled = false;
+  if (name === 'apply') {
+    const { lines, exit } = await quietly(body.form, ['diff', ...patch.map(word)].join(' '));
+    paint(diff, lines);
     diff.hidden = false;
+    if (exit !== 0) {
+      $('confirm-yes').disabled = true;
+      $('confirm-note').textContent = 'The diff failed, so this command cannot run. The message is below.';
+    }
   }
   const dialog = $('confirm');
   dialog.returnValue = 'no';
