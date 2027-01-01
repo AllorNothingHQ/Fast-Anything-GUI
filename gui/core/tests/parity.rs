@@ -119,3 +119,10 @@ fn asks_before_running_or_changing_code() {
         assert!(!catalog.command(name).expect(name).needs_confirmation(), "{name}");
     }
 }
+
+/// The web page sends the diff before a typed `apply` with each word quoted this way.
+#[test]
+fn splits_words_the_page_quoted() {
+    let words = fa_gui_core::split_words(r#"diff "--cwd" "C:\my app" "a"'"'"b'c" """#).expect("split");
+    assert_eq!(words, ["diff", "--cwd", r"C:\my app", "a\"b'c", ""]);
+}

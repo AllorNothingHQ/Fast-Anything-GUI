@@ -97,3 +97,36 @@ test('a failed diff does not block the next command', async () => {
   assert.equal(dialog.ready, true);
   assert.equal(started, 1);
 });
+
+test('a typed apply shows the diff of the same patch', async () => {
+  const typed = [
+    [['apply'], 'diff'],
+    [['apply', '--attempt', 'a1', '--json'], 'diff "--attempt" "a1"'],
+    [['--cwd', 'C:\\my app', 'apply', '--session=s1'], 'diff "--cwd" "C:\\my app" "--session=s1"'],
+    [['apply', '--cwd', 'a"b\'c'], `diff "--cwd" "a"'"'"b'c"`],
+  ];
+  for (const [args, raw] of typed) {
+    const { dialog, diffs, started } = await (await page({ args })).launch({ form, raw: args.join(' ') });
+    assert.deepEqual(diffs.map((d) => d.raw), [raw]);
+    assert.equal(diffs[0].form.cwd, '/p');
+    assert.ok(dialog.diffShown && dialog.ready);
+    assert.match(dialog.note, /changes files/);
+    assert.equal(started, 1);
+  }
+});
+
+test('a typed apply cannot run after a failed diff', async () => {
+  const args = ['--cwd', '/other', 'apply'];
+  const { dialog, started } = await (await page({ args, diffExit: 1 })).launch({ form, raw: args.join(' ') });
+  assert.equal(dialog.ready, false);
+  assert.equal(started, 0);
+});
+
+test('other typed commands get no diff', async () => {
+  for (const args of [['scan', '--session', 'apply'], ['scan', '--', 'apply'], ['--session', 'apply', 'undo']]) {
+    const { dialog, diffs, started } = await (await page({ args })).launch({ form, raw: args.join(' ') });
+    assert.equal(diffs.length, 0);
+    assert.equal(dialog.diffShown, false);
+    assert.equal(started, 1);
+  }
+});
